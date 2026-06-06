@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chapter 5 Wave - Flashcard Game</title>
+<style>
+:root {
+  --bg1: #eff6ff;
+  --bg2: #f8fafc;
+  --card: rgba(255,255,255,0.95);
+  --text: #111827;
+  --muted: #64748b;
+  --line: rgba(15, 23, 42, .13);
+  --accent: #2563eb;
+  --accent2: #0891b2;
+  --danger: #b91c1c;
+  --gold: #f59e0b;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Arial, Helvetica, sans-serif;
+  color: var(--text);
+  background: radial-gradient(circle at top left, #bfdbfe 0, transparent 34%), radial-gradient(circle at bottom right, #a7f3d0 0, transparent 28%), linear-gradient(135deg, var(--bg1), var(--bg2));
+}
+.app { width: min(1120px, 94vw); margin: 0 auto; padding: 28px 0 42px; }
+.hero { display: grid; gap: 16px; grid-template-columns: 1.4fr .7fr; align-items: stretch; margin-bottom: 18px; }
+.panel {
+  background: var(--card); border: 1px solid var(--line); border-radius: 24px;
+  box-shadow: 0 18px 50px rgba(15,23,42,.10); padding: 22px;
+  backdrop-filter: blur(8px);
+}
+h1 { margin: 0; font-size: clamp(28px, 4vw, 44px); line-height: 1.05; }
+.subtitle { color: var(--muted); margin: 10px 0 0; font-size: 16px; }
+.badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.badge { padding: 7px 10px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-weight: 800; font-size: 12px; }
+.scoregrid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.score { padding: 14px; border-radius: 18px; background: #f8fafc; border: 1px solid var(--line); }
+.score strong { display: block; font-size: 26px; }
+.score span { color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0; }
+button, select {
+  border: 1px solid var(--line); background: white; border-radius: 14px; padding: 11px 14px;
+  font-weight: 800; color: var(--text); cursor: pointer; font-size: 14px;
+}
+button:hover { transform: translateY(-1px); box-shadow: 0 8px 20px rgba(15,23,42,.10); }
+.primary { background: var(--accent); color: white; border-color: var(--accent); }
+.success { background: var(--accent2); color: white; border-color: var(--accent2); }
+.warn { background: var(--gold); color: #1f2937; border-color: var(--gold); }
+.danger { background: var(--danger); color: white; border-color: var(--danger); }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+.flashwrap { perspective: 1200px; }
+.flashcard { min-height: 400px; width: 100%; position: relative; transform-style: preserve-3d; transition: transform .55s cubic-bezier(.2,.7,.2,1); cursor: pointer; }
+.flashcard.flipped { transform: rotateY(180deg); }
+.face {
+  position: absolute; inset: 0; background: white; border-radius: 30px; border: 1px solid var(--line);
+  box-shadow: 0 22px 70px rgba(15,23,42,.16); backface-visibility: hidden;
+  padding: clamp(24px, 4vw, 42px); display: flex; flex-direction: column; justify-content: center;
+}
+.back { transform: rotateY(180deg); background: linear-gradient(135deg, #ffffff, #eff6ff); }
+.kicker { color: var(--accent); font-size: 13px; letter-spacing: .09em; text-transform: uppercase; font-weight: 900; margin-bottom: 14px; }
+.question { font-size: clamp(27px, 4vw, 45px); font-weight: 900; line-height: 1.15; }
+.answer { font-size: clamp(24px, 3.4vw, 39px); font-weight: 850; line-height: 1.2; }
+.tap { margin-top: 22px; color: var(--muted); font-weight: 700; }
+.progressbar { height: 12px; border-radius: 999px; background: #e2e8f0; overflow: hidden; margin-top: 14px; }
+.progressbar > div { height: 100%; background: linear-gradient(90deg, #2563eb, #06b6d4); width: 0%; transition: width .25s ease; }
+.side h2 { margin-top: 0; }
+.list { max-height: 540px; overflow: auto; display: grid; gap: 8px; padding-right: 4px; }
+.item { padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer; }
+.item.active { border-color: var(--accent); background: #eff6ff; }
+.item .num { font-weight: 900; color: var(--accent); margin-right: 6px; }
+.quiz { display: none; }
+.quiz.active { display: block; }
+.options { display: grid; gap: 10px; margin-top: 18px; }
+.option { text-align: left; line-height: 1.3; }
+.option.correct { background: #dcfce7; border-color: #16a34a; }
+.option.wrong { background: #fee2e2; border-color: #dc2626; }
+.feedback { margin-top: 14px; padding: 14px; border-radius: 14px; background: #f8fafc; border: 1px solid var(--line); font-weight: 800; min-height: 52px; }
+footer { margin-top: 18px; color: var(--muted); text-align: center; font-size: 13px; }
+.credit { margin-top: 16px; text-align:center; font-size:8px; color:#64748b; }
+@media (max-width: 860px) { .hero, .stage { grid-template-columns: 1fr; } .flashcard { min-height: 440px; } }
+@media print { body { background: white; } .controls, .side, footer { display: none; } .hero, .stage { display: block; } .credit { display:block; font-size:8px; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="hero">
+    <div class="panel">
+      <h1>Chapter 5: Wave</h1>
+      <p class="subtitle">Interactive flashcard game for Form 4 Physics. Click the card to flip, shuffle the deck, or use quiz mode for self-checking.</p>
+      <div class="badges"><span class="badge">Vibration</span><span class="badge">Reflection</span><span class="badge">Refraction</span><span class="badge">Diffraction</span><span class="badge">Interference</span><span class="badge">Sound Waves</span><span class="badge">Electromagnetic Waves</span></div>
+    </div>
+    <div class="panel">
+      <div class="scoregrid">
+        <div class="score"><strong id="currentNo">1</strong><span>Current Card</span></div>
+        <div class="score"><strong id="totalNo">0</strong><span>Total Cards</span></div>
+        <div class="score"><strong id="knowNo">0</strong><span>I Know</span></div>
+        <div class="score"><strong id="reviewNo">0</strong><span>Need Review</span></div>
+      </div>
+      <div class="progressbar"><div id="bar"></div></div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" onclick="prevCard()">Previous</button>
+    <button class="primary" onclick="nextCard()">Next</button>
+    <button onclick="flipCard()">Flip</button>
+    <button onclick="shuffleDeck()">Shuffle</button>
+    <button class="success" onclick="markCard('know')">I Know</button>
+    <button class="warn" onclick="markCard('review')">Need Review</button>
+    <button onclick="toggleMode()" id="modeBtn">Quiz Mode</button>
+    <select id="topicFilter" onchange="filterTopic()"><option value="All">All Topics</option></select>
+    <button class="danger" onclick="resetProgress()">Reset</button>
+  </div>
+
+  <div class="stage">
+    <div>
+      <div id="flashMode" class="flashwrap">
+        <div id="card" class="flashcard" onclick="flipCard()">
+          <div class="face front"><div class="kicker" id="frontTopic">Topic</div><div class="question" id="frontText"></div><div class="tap">Click to reveal answer</div></div>
+          <div class="face back"><div class="kicker" id="backTopic">Answer</div><div class="answer" id="backText"></div><div class="tap">Click to return to question</div></div>
+        </div>
+      </div>
+      <div id="quizMode" class="panel quiz">
+        <div class="kicker" id="quizTopic">Quiz</div>
+        <div class="question" id="quizQuestion"></div>
+        <div class="options" id="options"></div>
+        <div class="feedback" id="feedback">Choose the correct answer.</div>
+      </div>
+    </div>
+    <div class="panel side">
+      <h2>Deck List</h2>
+      <div class="list" id="deckList"></div>
+    </div>
+  </div>
+  <footer>Chapter 5 Wave | Form 4 Physics Flashcards</footer>
+  <div class="credit">dibangunkan oleh Alan Kho</div>
+</div>
+
+<script>
+const originalCards = [{"topic": "Overview", "front": "What is the title of Chapter 5?", "back": "Wave."}, {"topic": "Vibration", "front": "What is vibration?", "back": "Vibration is motion to and fro through a fixed path."}, {"topic": "Vibration", "front": "What does 'to and fro' mean in vibration?", "back": "It means the object moves repeatedly back and forth about an equilibrium position."}, {"topic": "Oscillation", "front": "What is one complete oscillation?", "back": "One complete to-and-fro motion from a starting position and back to the same state."}, {"topic": "Period", "front": "What is period, T?", "back": "Period is the time taken for one complete oscillation."}, {"topic": "Period", "front": "Write the formula for period using total time and number of oscillations.", "back": "T = t / n."}, {"topic": "Period", "front": "In T = t / n, what does t represent?", "back": "t represents the total time taken."}, {"topic": "Period", "front": "In T = t / n, what does n represent?", "back": "n represents the number of complete oscillations."}, {"topic": "Period", "front": "What is the SI unit of period?", "back": "Second, s."}, {"topic": "Frequency", "front": "What is frequency, f?", "back": "Frequency is the number of complete oscillations per second."}, {"topic": "Frequency", "front": "Write the formula for frequency using number of oscillations and time.", "back": "f = n / t."}, {"topic": "Frequency", "front": "Write the relationship between frequency and period.", "back": "f = 1 / T."}, {"topic": "Frequency", "front": "What is the SI unit of frequency?", "back": "Hertz, Hz."}, {"topic": "Frequency", "front": "If the frequency of a wave increases, what happens to its period?", "back": "The period decreases because f = 1 / T."}, {"topic": "Frequency", "front": "If the period of a wave increases, what happens to its frequency?", "back": "The frequency decreases because f = 1 / T."}, {"topic": "Amplitude", "front": "What is amplitude?", "back": "Amplitude is the maximum displacement from the equilibrium position."}, {"topic": "Amplitude", "front": "What happens to the energy of a wave when amplitude increases?", "back": "The energy of the wave increases."}, {"topic": "Amplitude", "front": "On a displacement-time graph, from where is amplitude measured?", "back": "It is measured from the equilibrium position to the crest or trough."}, {"topic": "Wave Terms", "front": "What is a crest?", "back": "A crest is the highest point of a transverse wave."}, {"topic": "Wave Terms", "front": "What is a trough?", "back": "A trough is the lowest point of a transverse wave."}, {"topic": "Wave Terms", "front": "What is wavelength, λ?", "back": "Wavelength is the distance between two consecutive points that are in phase, such as crest to crest or compression to compression."}, {"topic": "Wave Speed", "front": "Write the wave speed formula.", "back": "v = fλ."}, {"topic": "Wave Speed", "front": "In v = fλ, what does v represent?", "back": "v represents wave speed."}, {"topic": "Wave Speed", "front": "In v = fλ, what does f represent?", "back": "f represents frequency."}, {"topic": "Wave Speed", "front": "In v = fλ, what does λ represent?", "back": "λ represents wavelength."}, {"topic": "Wave Speed", "front": "What is the unit of wave speed?", "back": "Metre per second, m s⁻¹."}, {"topic": "Resonance", "front": "What is resonance?", "back": "Resonance occurs when a forced vibration matches the natural frequency of an object, causing it to oscillate with maximum amplitude."}, {"topic": "Resonance", "front": "What happens to amplitude during resonance?", "back": "The amplitude becomes maximum."}, {"topic": "Resonance", "front": "What condition is needed for resonance to occur?", "back": "The frequency of the forced vibration must match the natural frequency of the object."}, {"topic": "Damping", "front": "What is damping?", "back": "Damping is the process in which energy is lost to frictional forces, causing the amplitude of oscillation to decrease."}, {"topic": "Damping", "front": "What happens to amplitude when a system is damped?", "back": "The amplitude decreases."}, {"topic": "Damping", "front": "According to the notes, what remains constant during damping?", "back": "The frequency and period remain constant."}, {"topic": "Damping", "front": "Why does amplitude decrease in damping?", "back": "Energy is lost to frictional or resistive forces."}, {"topic": "Wave Types", "front": "What are the two main types of waves in this chapter?", "back": "Transverse waves and longitudinal waves."}, {"topic": "Transverse Wave", "front": "What is a transverse wave?", "back": "A transverse wave is a wave in which vibration is perpendicular to the direction of wave propagation."}, {"topic": "Transverse Wave", "front": "Give an example of a transverse wave from the notes.", "back": "Electromagnetic waves are transverse waves."}, {"topic": "Transverse Wave", "front": "In a transverse wave, how is vibration related to the direction of propagation?", "back": "The vibration is perpendicular to the direction of propagation."}, {"topic": "Longitudinal Wave", "front": "What is a longitudinal wave?", "back": "A longitudinal wave is a wave in which vibration is parallel to the direction of wave propagation."}, {"topic": "Longitudinal Wave", "front": "Give an example of a longitudinal wave from the notes.", "back": "Sound wave."}, {"topic": "Longitudinal Wave", "front": "In a longitudinal wave, how is vibration related to the direction of propagation?", "back": "The vibration is parallel to the direction of propagation."}, {"topic": "Longitudinal Wave", "front": "What are compressions in a sound wave?", "back": "Compressions are regions where air particles are closer together."}, {"topic": "Longitudinal Wave", "front": "What are rarefactions in a sound wave?", "back": "Rarefactions are regions where air particles are farther apart."}, {"topic": "Reflection", "front": "What is reflection of waves?", "back": "Reflection occurs when an incident wave strikes an obstacle and is thrown back in the opposite direction."}, {"topic": "Reflection", "front": "State the law of reflection.", "back": "The angle of incidence equals the angle of reflection: ∠i = ∠r."}, {"topic": "Reflection", "front": "What changes during reflection of a wave?", "back": "The direction of the wave changes."}, {"topic": "Reflection", "front": "Which wave properties remain constant during reflection?", "back": "Wavelength, speed, frequency, and amplitude remain constant."}, {"topic": "Reflection", "front": "How can reflection of sound waves be reduced?", "back": "Use soft materials and uneven surfaces."}, {"topic": "Reflection", "front": "What type of surface reflects sound strongly?", "back": "A smooth and hard surface reflects sound strongly."}, {"topic": "Reflection", "front": "What shape is useful for reflecting electromagnetic waves to a focus?", "back": "A parabolic or concave shape."}, {"topic": "Reflection", "front": "What happens to parallel waves that strike a concave reflector?", "back": "They are reflected and focused at the focal point."}, {"topic": "Refraction", "front": "What is refraction of waves?", "back": "Refraction is the change in direction and speed of a wave when it enters a medium with different density."}, {"topic": "Refraction", "front": "Write the relationship for refraction involving speed and wavelength.", "back": "v₁ / v₂ = λ₁ / λ₂."}, {"topic": "Refraction", "front": "In refraction, which wave property remains constant?", "back": "Frequency remains constant."}, {"topic": "Refraction", "front": "Which wave properties change during refraction?", "back": "Speed, wavelength, and direction change."}, {"topic": "Refraction", "front": "How are velocity and wavelength related in refraction?", "back": "Velocity is directly proportional to wavelength."}, {"topic": "Refraction", "front": "What happens to wavelength when wave speed increases?", "back": "Wavelength increases."}, {"topic": "Refraction", "front": "What happens to wavelength when wave speed decreases?", "back": "Wavelength decreases."}, {"topic": "Refraction", "front": "What happens when a wave bends away from the normal line?", "back": "The angle becomes greater, speed is higher, and wavelength increases."}, {"topic": "Refraction", "front": "What happens when a wave bends towards the normal line?", "back": "The angle becomes smaller, speed is lower, and wavelength decreases."}, {"topic": "Water Wave Refraction", "front": "In water waves, where is wave speed higher?", "back": "Wave speed is higher in deep water."}, {"topic": "Water Wave Refraction", "front": "In water waves, where is wave speed lower?", "back": "Wave speed is lower in shallow water."}, {"topic": "Water Wave Refraction", "front": "What happens to water wave fronts when they enter shallow water?", "back": "They change speed, wavelength, and direction; the wave fronts follow the shape of the shallow area."}, {"topic": "Water Wave Refraction", "front": "Why is water calm in a bay?", "back": "Wave energy spreads out in the bay, so the water is calmer."}, {"topic": "Water Wave Refraction", "front": "Why are waves stronger at a cape?", "back": "Wave energy is focused at the cape, producing higher amplitude waves."}, {"topic": "Sound Wave Refraction", "front": "For sound waves, in which air condition is speed higher?", "back": "Speed is higher in warm air."}, {"topic": "Sound Wave Refraction", "front": "For sound waves, in which air condition is speed lower?", "back": "Speed is lower in cold air."}, {"topic": "Sound Wave Refraction", "front": "At night, why can sound travel further according to the notes?", "back": "Sound waves bend toward the ground and can move a further distance."}, {"topic": "Light Wave Refraction", "front": "For light waves, what happens in a low-density medium?", "back": "Light travels faster, bends away from the normal, and has a longer wavelength."}, {"topic": "Light Wave Refraction", "front": "For light waves, what happens in a high-density medium?", "back": "Light travels slower, bends toward the normal, and has a shorter wavelength."}, {"topic": "Diffraction", "front": "What is diffraction?", "back": "Diffraction is the spreading or bending of waves when they pass through a gap or around an obstacle."}, {"topic": "Diffraction", "front": "What happens to amplitude after diffraction?", "back": "Amplitude decreases after diffraction."}, {"topic": "Diffraction", "front": "What happens to the shape of a wave after diffraction through a gap?", "back": "The wave shape changes and can become circular."}, {"topic": "Diffraction", "front": "Which wave properties remain constant during diffraction?", "back": "Wavelength, speed, and frequency remain constant."}, {"topic": "Diffraction", "front": "When is diffraction most obvious?", "back": "Diffraction is most obvious when the gap or obstacle size is less than or equal to the wavelength."}, {"topic": "Diffraction", "front": "Which produces more obvious diffraction: a narrow gap or a wide gap?", "back": "A narrow gap produces more obvious diffraction."}, {"topic": "Diffraction", "front": "Why does lower-frequency sound diffract more obviously?", "back": "Lower-frequency sound has a larger wavelength."}, {"topic": "Diffraction", "front": "Which colour of light has more obvious diffraction according to the notes?", "back": "Red light, because its wavelength is greater."}, {"topic": "Diffraction", "front": "In light diffraction, how does the central bright fringe compare to other bright fringes?", "back": "The central bright fringe is larger than the other bright fringes."}, {"topic": "Interference", "front": "What is interference?", "back": "Interference is the superposition of two coherent waves."}, {"topic": "Interference", "front": "What are coherent waves?", "back": "Coherent waves have the same frequency, amplitude, speed, and are in phase."}, {"topic": "Interference", "front": "Write the formula for wavelength in an interference pattern.", "back": "λ = ax / D."}, {"topic": "Interference", "front": "In λ = ax / D, what does λ represent?", "back": "λ represents wavelength."}, {"topic": "Interference", "front": "In λ = ax / D, what does a represent?", "back": "a represents the separation between the two coherent sources or slits."}, {"topic": "Interference", "front": "In λ = ax / D, what does x represent?", "back": "x represents the distance between adjacent fringes or adjacent nodes/antinodes."}, {"topic": "Interference", "front": "In λ = ax / D, what does D represent?", "back": "D represents the distance from the sources or slits to the screen."}, {"topic": "Interference", "front": "What changes during interference?", "back": "The wave pattern and amplitude change."}, {"topic": "Interference", "front": "Which wave properties remain constant during interference?", "back": "Wavelength, speed, and frequency remain constant."}, {"topic": "Constructive Interference", "front": "What is constructive interference?", "back": "Constructive interference occurs when waves combine to produce maximum amplitude."}, {"topic": "Constructive Interference", "front": "What is the amplitude result of constructive interference?", "back": "High or maximum amplitude."}, {"topic": "Constructive Interference", "front": "In water waves, what does constructive interference produce?", "back": "High amplitude waves."}, {"topic": "Constructive Interference", "front": "In light waves, what does constructive interference produce?", "back": "Bright fringes."}, {"topic": "Constructive Interference", "front": "In sound waves, what does constructive interference produce?", "back": "Loud sound."}, {"topic": "Destructive Interference", "front": "What is destructive interference?", "back": "Destructive interference occurs when waves combine to produce zero or minimum amplitude."}, {"topic": "Destructive Interference", "front": "What is the amplitude result of destructive interference?", "back": "Zero amplitude."}, {"topic": "Destructive Interference", "front": "In water waves, what does destructive interference produce?", "back": "Zero amplitude regions."}, {"topic": "Destructive Interference", "front": "In light waves, what does destructive interference produce?", "back": "Dark fringes."}, {"topic": "Destructive Interference", "front": "In sound waves, what does destructive interference produce?", "back": "Soft sound."}, {"topic": "Nodes and Antinodes", "front": "What is an antinode?", "back": "An antinode is a line connecting all points of constructive interference."}, {"topic": "Nodes and Antinodes", "front": "What is a node?", "back": "A node is a line connecting all points of destructive interference."}, {"topic": "Young's Double Slit", "front": "Which light experiment is linked to bright and dark fringes?", "back": "Young's double slit experiment."}, {"topic": "Young's Double Slit", "front": "What is monochromatic light?", "back": "Monochromatic light is light with one colour and one wavelength."}, {"topic": "Sound Wave", "front": "What type of wave is a sound wave?", "back": "Sound wave is a longitudinal wave."}, {"topic": "Sound Wave", "front": "Can sound travel through a vacuum?", "back": "No. Sound cannot travel through a vacuum."}, {"topic": "Sound Wave", "front": "Why can sound not travel through a vacuum?", "back": "Sound needs particles in a medium to vibrate and transmit energy."}, {"topic": "Sound Wave", "front": "What vibrates in a sound wave travelling through air?", "back": "Air particles vibrate."}, {"topic": "Sound Wave", "front": "How do air particles vibrate in a sound wave?", "back": "They vibrate parallel to the direction of propagation of the wave."}, {"topic": "Sound Wave", "front": "What happens in the tin-can telephone example?", "back": "Air and the string vibrate, energy is transmitted, and the sound wave involves compressions and rarefactions."}, {"topic": "Sound Wave", "front": "What are the three medium categories for sound speed in the notes?", "back": "Solid, liquid, and gas."}, {"topic": "Sound Wave Speed", "front": "Arrange solid, liquid, and gas from fastest to slowest sound speed.", "back": "Solid > liquid > gas."}, {"topic": "Sound Wave Speed", "front": "Which gas has higher sound speed: helium or carbon dioxide?", "back": "Helium has higher sound speed than carbon dioxide."}, {"topic": "Sound Wave Speed", "front": "Which air has higher sound speed: warm air or cold air?", "back": "Warm air has higher sound speed than cold air."}, {"topic": "Sound Frequency", "front": "What is infrasound or subsonic sound?", "back": "Sound with frequency less than 20 Hz."}, {"topic": "Sound Frequency", "front": "What is the audio frequency range shown in the notes?", "back": "20 Hz to 20 000 Hz."}, {"topic": "Sound Frequency", "front": "What is ultrasound?", "back": "Sound with frequency greater than 20 000 Hz."}, {"topic": "Sound Frequency", "front": "What does a higher frequency sound produce?", "back": "A higher pitch sound."}, {"topic": "Sound Frequency", "front": "What does a lower frequency sound produce?", "back": "A lower pitch sound."}, {"topic": "Sound Amplitude", "front": "What does a larger sound wave amplitude indicate?", "back": "A louder sound."}, {"topic": "Sound Amplitude", "front": "What does a smaller sound wave amplitude indicate?", "back": "A quieter or softer sound."}, {"topic": "Echo/Sonar", "front": "Write the formula for distance using reflected sound waves.", "back": "d = vt / 2."}, {"topic": "Echo/Sonar", "front": "Why is there a division by 2 in d = vt / 2?", "back": "Because the sound travels to the object and back, so the total distance travelled is twice the actual distance."}, {"topic": "Echo/Sonar", "front": "Give one application of reflected sound waves shown in the notes.", "back": "Measuring the depth of water using sonar or reflected pulses."}, {"topic": "Electromagnetic Wave", "front": "What type of wave is an electromagnetic wave?", "back": "An electromagnetic wave is a transverse wave."}, {"topic": "Electromagnetic Wave", "front": "Can electromagnetic waves pass through a vacuum?", "back": "Yes. Electromagnetic waves can pass through a vacuum."}, {"topic": "Electromagnetic Wave", "front": "At what speed do electromagnetic waves travel in vacuum?", "back": "They travel at the speed of light."}, {"topic": "Electromagnetic Wave", "front": "How are the electric field and magnetic field arranged in an electromagnetic wave?", "back": "They are perpendicular to each other."}, {"topic": "Electromagnetic Wave", "front": "Are electromagnetic waves deflected by electric or magnetic fields according to the notes?", "back": "No. They are not deflected by electric or magnetic fields."}, {"topic": "Electromagnetic Wave", "front": "Which wave phenomena can electromagnetic waves show?", "back": "Reflection, refraction, diffraction, and interference."}, {"topic": "Electromagnetic Wave", "front": "What is polarization associated with?", "back": "Polarization is associated with transverse waves such as electromagnetic waves."}, {"topic": "Electromagnetic Spectrum", "front": "Which electromagnetic wave is used for radar according to the notes?", "back": "Radio waves or microwaves can be used for radar."}, {"topic": "Electromagnetic Spectrum", "front": "Which electromagnetic wave can be used in remote controls?", "back": "Infrared radiation."}, {"topic": "Electromagnetic Spectrum", "front": "Which electromagnetic wave can identify counterfeit notes?", "back": "Ultraviolet radiation."}, {"topic": "Electromagnetic Spectrum", "front": "Which electromagnetic wave can kill cancer cells according to the notes?", "back": "Gamma rays."}, {"topic": "Electromagnetic Spectrum", "front": "Which electromagnetic wave is strongly absorbed by metal according to the notes?", "back": "Electromagnetic radiation can be absorbed by metal, especially higher-energy radiation depending on the material."}, {"topic": "Formula Practice", "front": "Which formula should be used to find wave speed?", "back": "v = fλ."}, {"topic": "Formula Practice", "front": "Which formula should be used to find frequency from period?", "back": "f = 1 / T."}, {"topic": "Formula Practice", "front": "Which formula should be used to find period from total time and number of oscillations?", "back": "T = t / n."}, {"topic": "Formula Practice", "front": "Which formula should be used for refraction when comparing wave speed and wavelength?", "back": "v₁ / v₂ = λ₁ / λ₂."}, {"topic": "Formula Practice", "front": "Which formula should be used for interference fringe spacing?", "back": "λ = ax / D."}, {"topic": "Formula Practice", "front": "Which formula should be used for echo or sonar distance?", "back": "d = vt / 2."}];
+let cards = [...originalCards];
+let index = 0;
+let statusMap = {};
+let quizMode = false;
+let answered = false;
+
+const el = id => document.getElementById(id);
+function escapeHTML(s) { return String(s).replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+function currentCard() { return cards[index] || originalCards[0]; }
+function render() {
+  const c = currentCard();
+  el('card').classList.remove('flipped');
+  el('frontTopic').textContent = c.topic;
+  el('backTopic').textContent = c.topic + ' | Answer';
+  el('frontText').innerHTML = escapeHTML(c.front);
+  el('backText').innerHTML = escapeHTML(c.back);
+  el('currentNo').textContent = cards.length ? index + 1 : 0;
+  el('totalNo').textContent = cards.length;
+  el('knowNo').textContent = Object.values(statusMap).filter(v => v === 'know').length;
+  el('reviewNo').textContent = Object.values(statusMap).filter(v => v === 'review').length;
+  el('bar').style.width = cards.length ? (((index + 1) / cards.length) * 100) + '%' : '0%';
+  renderDeckList();
+  if (quizMode) renderQuiz();
+}
+function renderDeckList() {
+  const list = el('deckList');
+  list.innerHTML = '';
+  cards.forEach((c, i) => {
+    const div = document.createElement('div');
+    div.className = 'item' + (i === index ? ' active' : '');
+    div.innerHTML = `<span class="num">${i+1}.</span> ${escapeHTML(c.front)}`;
+    div.onclick = () => { index = i; render(); };
+    list.appendChild(div);
+  });
+}
+function flipCard() { if (!quizMode) el('card').classList.toggle('flipped'); }
+function nextCard() { if (cards.length) index = (index + 1) % cards.length; render(); }
+function prevCard() { if (cards.length) index = (index - 1 + cards.length) % cards.length; render(); }
+function shuffleDeck() {
+  for (let i = cards.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [cards[i], cards[j]] = [cards[j], cards[i]]; }
+  index = 0; render();
+}
+function markCard(type) { statusMap[currentCard().front] = type; nextCard(); }
+function resetProgress() { statusMap = {}; index = 0; cards = [...originalCards]; el('topicFilter').value = 'All'; render(); }
+function toggleMode() {
+  quizMode = !quizMode;
+  el('quizMode').classList.toggle('active', quizMode);
+  el('flashMode').style.display = quizMode ? 'none' : 'block';
+  el('modeBtn').textContent = quizMode ? 'Flashcard Mode' : 'Quiz Mode';
+  render();
+}
+function filterTopic() {
+  const topic = el('topicFilter').value;
+  cards = topic === 'All' ? [...originalCards] : originalCards.filter(c => c.topic === topic);
+  index = 0; render();
+}
+function setupTopics() {
+  const topics = [...new Set(originalCards.map(c => c.topic))].sort();
+  for (const t of topics) { const opt = document.createElement('option'); opt.value = t; opt.textContent = t; el('topicFilter').appendChild(opt); }
+}
+function renderQuiz() {
+  const c = currentCard();
+  answered = false;
+  el('quizTopic').textContent = c.topic;
+  el('quizQuestion').textContent = c.front;
+  el('feedback').textContent = 'Choose the correct answer.';
+  const options = [c.back];
+  const pool = originalCards.map(x => x.back).filter(a => a !== c.back);
+  while (options.length < 4 && pool.length) {
+    const pick = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    if (!options.includes(pick)) options.push(pick);
+  }
+  for (let i = options.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [options[i], options[j]] = [options[j], options[i]]; }
+  const box = el('options');
+  box.innerHTML = '';
+  options.forEach(opt => {
+    const btn = document.createElement('button');
+    btn.className = 'option';
+    btn.textContent = opt;
+    btn.onclick = () => {
+      if (answered) return;
+      answered = true;
+      if (opt === c.back) { btn.classList.add('correct'); el('feedback').textContent = 'Correct!'; statusMap[c.front] = 'know'; }
+      else { btn.classList.add('wrong'); el('feedback').textContent = 'Not correct. Answer: ' + c.back; statusMap[c.front] = 'review'; }
+      [...box.children].forEach(b => { if (b.textContent === c.back) b.classList.add('correct'); });
+      el('knowNo').textContent = Object.values(statusMap).filter(v => v === 'know').length;
+      el('reviewNo').textContent = Object.values(statusMap).filter(v => v === 'review').length;
+    };
+    box.appendChild(btn);
+  });
+}
+setupTopics();
+render();
+</script>
+</body>
+</html>
